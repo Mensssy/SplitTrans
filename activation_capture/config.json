@@ -1,0 +1,16 @@
+{
+  "model_path": "/home/share/models/Qwen3-32B/",
+  "input_path": "./inputs/val.jsonl",
+  "output_dir": "/home/share/zmx_tmp/qwen/val/layer5/",
+  "layer": 5,
+  "max_samples": null,
+  "max_seq_len": 128,
+  "prompt_tail_len": 32,
+  "buffer_max_bytes": 3221225472,
+  "trust_remote_code": true,
+  "startup_test_prompt": "你是谁？",
+  "startup_test_max_new_tokens": 32,
+  "gpu_memory_margin_gib": 1,
+  "torch_dtype": "float16",
+  "attn_implementation": "flash_attention_2"
+}

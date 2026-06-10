@@ -1,0 +1,212 @@
+请实现以下评估指标，并对比 3 种对象：
+
+1. raw activation
+   - 定义: a_t
+
+2. zero-delta baseline residual
+   - 定义: a_t - a_{t-1}
+
+3. GRU predictor residual
+   - 定义: a_t - a_hat_t
+
+其中:
+- a_t: 真实第 t 个激活
+- a_hat_t: predictor 预测得到的第 t 个激活
+- predictor 是先预测 delta_hat_t，再得到:
+  a_hat_t = a_{t-1} + delta_hat_t
+
+需要实现的指标如下。
+
+--------------------------------------------------
+1. Delta MSE
+--------------------------------------------------
+
+定义:
+Delta_MSE = mean( ||a_hat_t - a_t||_2^2 )
+
+说明:
+- 这是预测质量指标
+- 只用于评估 predictor 本身是否预测得准
+- 需要和 zero-delta baseline 对比
+- zero-delta baseline 下:
+  a_hat_t = a_{t-1}
+
+--------------------------------------------------
+2. Cosine Similarity
+--------------------------------------------------
+
+定义:
+Cosine_Similarity = mean(
+    dot(a_hat_t, a_t) / ( ||a_hat_t||_2 * ||a_t||_2 + eps )
+)
+
+其中:
+- dot(.,.) 表示向量点积
+- eps 是一个很小的数，例如 1e-8，用于防止除零
+
+说明:
+- 越大越好
+- 用于衡量预测激活和真实激活的方向是否一致
+- 这是预测质量指标
+- 需要和 zero-delta baseline 对比
+- zero-delta baseline 下:
+  a_hat_t = a_{t-1}
+
+--------------------------------------------------
+3. Residual Energy Ratio
+--------------------------------------------------
+
+定义:
+E_raw = mean( ||a_t||_2^2 )
+E_res = mean( ||a_t - a_hat_t||_2^2 )
+
+Residual_Energy_Ratio = E_res / E_raw
+
+说明:
+- 越小越好
+- 用于衡量残差能量是否明显小于原始激活能量
+- 必须对比:
+  1) raw activation
+  2) zero-delta baseline residual
+  3) predictor residual
+
+--------------------------------------------------
+4. Residual L1 Ratio
+--------------------------------------------------
+
+定义:
+L1_raw = mean( ||a_t||_1 )
+L1_res = mean( ||a_t - a_hat_t||_1 )
+
+Residual_L1_Ratio = L1_res / L1_raw
+
+说明:
+- 越小越好
+- 用于衡量残差整体是否更接近 0
+- 必须对比:
+  1) raw activation
+  2) zero-delta baseline residual
+  3) predictor residual
+
+--------------------------------------------------
+5. Near-Zero Fraction
+--------------------------------------------------
+
+定义:
+对于任意张量 x，在阈值 tau 下:
+
+Near_Zero_Fraction(x, tau) = count(abs(x) < tau) / numel(x)
+
+要求:
+- 至少支持以下阈值:
+  tau in [1e-3, 1e-2, 1e-1]
+
+比较对象:
+- raw activation: a_t
+- zero-delta residual: a_t - a_{t-1}
+- predictor residual: a_t - a_hat_t
+
+说明:
+- 越大越好
+- 表示有多少元素接近 0
+- 对压缩和量化很重要
+
+--------------------------------------------------
+6. Quantized Entropy
+--------------------------------------------------
+
+定义:
+先对张量 x 做量化，得到离散符号 q(x)
+再统计每个符号的经验概率 p_i
+
+Quantized_Entropy(x) = - sum_i p_i * log2(p_i)
+
+要求:
+- 对以下对象分别计算:
+  1) raw activation: a_t
+  2) zero-delta residual: a_t - a_{t-1}
+  3) predictor residual: a_t - a_hat_t
+
+说明:
+- 越小越好
+- 熵越低，通常越容易进一步压缩
+
+注:
+- 量化方式请实现成可配置
+- 初版可以先做统一的对称均匀量化
+- 例如支持 int8 / int6 / int4
+
+--------------------------------------------------
+7. Bits Per Element
+--------------------------------------------------
+
+定义:
+Bits_Per_Element = (8 * compressed_bytes) / numel(x)
+
+要求:
+- 对以下对象分别计算:
+  1) raw activation: a_t
+  2) zero-delta residual: a_t - a_{t-1}
+  3) predictor residual: a_t - a_hat_t
+
+说明:
+- 越小越好
+- 这是最终压缩效率指标
+- compressed_bytes 是压缩后的总字节数
+
+--------------------------------------------------
+8. Reconstruction MSE
+--------------------------------------------------
+
+定义:
+如果压缩并解码后的残差为 r_t_tilde，则重建激活为:
+
+a_t_tilde = a_hat_t + r_t_tilde
+
+Reconstruction_MSE = mean( ||a_t_tilde - a_t||_2^2 )
+
+要求:
+- 对 zero-delta baseline 和 predictor residual 两条链路都计算
+- raw activation 直接压缩时，也计算对应重建误差
+
+说明:
+- 越小越好
+- 用于评估压缩后的最终重建质量
+
+--------------------------------------------------
+必须实现的 baseline
+--------------------------------------------------
+
+baseline 1: raw baseline
+- 不做预测，直接对 a_t 做量化/压缩
+
+baseline 2: zero-delta baseline
+- 用 a_{t-1} 直接预测 a_t
+- 即:
+  a_hat_t = a_{t-1}
+- 对应残差:
+  r_zero_t = a_t - a_{t-1}
+
+--------------------------------------------------
+最低要求
+--------------------------------------------------
+
+请至少实现以下 7 个指标:
+1. Delta MSE
+2. Cosine Similarity
+3. Residual Energy Ratio
+4. Residual L1 Ratio
+5. Near-Zero Fraction
+6. Quantized Entropy
+7. Bits Per Element
+
+并且必须和以下对象对比:
+- raw activation
+- zero-delta baseline residual
+- predictor residual
+
+其中:
+- Delta MSE 和 Cosine Similarity 是预测质量指标，主要比较 predictor 和 zero-delta baseline
+- 其余指标是压缩相关指标，需要比较 raw activation、zero-delta residual、predictor residual
+
+Reconstruction MSE 为强烈推荐实现。
